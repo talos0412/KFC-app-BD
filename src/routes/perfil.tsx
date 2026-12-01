@@ -1,155 +1,74 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
-import { Database, RefreshCw, ShieldCheck, User } from "lucide-react";
-import { toast } from "sonner";
-import { getProduct } from "@/lib/kfc/catalog";
-import { ProductCard } from "@/components/kfc/ProductCard";
-import { formatUSD } from "@/lib/kfc/money";
-import { useStore, type UserRole } from "@/lib/kfc/store";
+/**
+ * Perfil: markup literal de kfc.com.ec (Greeting, ProfileLoyaltyCard, ProfileSidebar, OrdersPage).
+ * Con sesión, "Pedidos" muestra la consulta distribuida /api/mis-pedidos (3 fragmentos regionales).
+ */
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import html from "@/kfc/plantillas/perfil.html?raw";
+import { api, precio } from "@/kfc/api";
+import { useEstado } from "@/kfc/estado";
+import { Plantilla } from "@/kfc/Plantilla";
 
-export const Route = createFileRoute("/perfil")({
-  head: () => ({ meta: [
-    { title: "Mi cuenta demo · KFC Ecuador Demo" },
-    { name: "description", content: "Favoritos, historial y perfil de usuario o administrador." },
-    { property: "og:title", content: "Mi cuenta demo · KFC Ecuador Demo" },
-    { property: "og:description", content: "Perfiles de usuario y administrador para bases distribuidas." },
-  ] }),
-  component: ProfilePage,
-});
+export const Route = createFileRoute("/perfil")({ component: Perfil });
 
-type NodeStatus = { node: string; ok: boolean; productsCount: number; ordersCount: number; error?: string };
+const NODO: Record<string, string> = { sierra: "Sierra", costa: "Costa (Azure)", oriente: "Oriente (AWS)" };
 
-function ProfilePage() {
-  const s = useStore();
-  const favs = s.favorites.map(getProduct).filter((p) => !!p);
-  const [nodes, setNodes] = useState<NodeStatus[] | null>(null);
-  const [loadingNodes, setLoadingNodes] = useState(false);
-  const [syncing, setSyncing] = useState(false);
-  const [lastSync, setLastSync] = useState<string | null>(null);
-
-  const checkNodes = async () => {
-    setLoadingNodes(true);
-    try {
-      const res = await fetch("/api/admin/summary");
-      const data = (await res.json()) as { nodes?: NodeStatus[]; error?: string };
-      if (!res.ok || !data.nodes) throw new Error(data.error ?? "No se pudo consultar el estado");
-      setNodes(data.nodes);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Error al verificar nodos");
-    } finally {
-      setLoadingNodes(false);
-    }
-  };
-
-  const handleSyncMain = async () => {
-    setSyncing(true);
-    try {
-      const res = await fetch("/api/admin/sync-main", { method: "POST" });
-      const data = (await res.json()) as { syncedAt?: string; productsCount?: number; categoriesCount?: number; error?: string };
-      if (!res.ok) throw new Error(data.error ?? "Error en la sincronización");
-      setLastSync(`${data.productsCount ?? 0} productos y ${data.categoriesCount ?? 0} categorías sincronizados a Main`);
-      toast.success("Sincronización nocturna hacia Main completada");
-      void checkNodes();
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Error al sincronizar con Main");
-    } finally {
-      setSyncing(false);
-    }
-  };
-
+function Pedidos() {
+  const q = useQuery({ queryKey: ["mis-pedidos"], queryFn: () => api<{ pedidos: any[]; nodosNoDisponibles: string[] }>("/mis-pedidos") });
+  const navigate = useNavigate();
   return (
-    <main className="mx-auto max-w-[1100px] px-4 py-10 lg:px-8">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <h1 className="heading-display text-4xl">Mi cuenta demo</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Cambia entre el perfil de <strong>Usuario</strong> y <strong>Administrador</strong> para gestionar la arquitectura distribuida.
-          </p>
+    <div className="flex h-full flex-col font-kfc-sans-regular">
+      <h2 className="font-kfc-serif-heavy-italic text-xl uppercase pb-4">Pedidos</h2>
+      {q.isLoading && <p className="text-sm">Consultando los nodos regionales…</p>}
+      {q.data?.nodosNoDisponibles.length ? <p className="text-typography-accent text-sm pb-2">Sin conexión con: {q.data.nodosNoDisponibles.join(", ")}</p> : null}
+      {q.data && !q.data.pedidos.length && (
+        <div className="RepeatOrder section my-4 flex flex-1 flex-col items-center justify-center">
+          <p className="text-typography font-kfc-serif-heavy-italic max-w-[400px] pb-4 text-center text-xl uppercase">Aún no tienes pedidos</p>
+          <a href="/menu"><button className="Button relative flex items-center justify-center px-[1.2em] py-2 text-base outline-none transition-all cursor-pointer opacity-100 rounded border bg-background-accent text-typography-contrast border-background-accent font-kfc-serif-heavy-italic !rounded-[4px] uppercase shadow-none h-12" type="button"><span className="Button__wrapper flex">Explorar menú</span></button></a>
         </div>
-        <div className="inline-flex rounded-full border bg-surface p-1" role="group" aria-label="Tipo de perfil">
-          {([
-            ["usuario", "Usuario", User],
-            ["admin", "Administrador", ShieldCheck],
-          ] as const).map(([id, label, Icon]: readonly [UserRole, string, typeof User]) => (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={s.role === id}
-              onClick={() => s.setRole(id)}
-              className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm font-bold transition-colors ${
-                s.role === id ? "bg-primary text-primary-foreground" : "text-foreground hover:bg-surface-strong"
-              }`}
-            >
-              <Icon className="size-4" />
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {s.role === "admin" && (
-        <section className="mt-8 rounded-3xl border bg-surface p-6">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <h2 className="heading-display text-2xl">Panel Administrador · Bases Distribuidas</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Supervisa los nodos <strong>Costa</strong>, <strong>Sierra</strong> y <strong>Oriente</strong> y ejecuta la consolidación nocturna hacia la base <strong>Main</strong>.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={checkNodes}
-                disabled={loadingNodes}
-                className="inline-flex items-center gap-2 rounded-full border bg-background px-4 py-2 text-sm font-semibold hover:bg-surface-strong disabled:opacity-50"
-              >
-                <Database className="size-4" />
-                {loadingNodes ? "Verificando..." : "Verificar nodos"}
-              </button>
-              <button
-                type="button"
-                onClick={handleSyncMain}
-                disabled={syncing}
-                className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2 text-sm font-bold text-primary-foreground hover:bg-primary-hover disabled:opacity-50"
-              >
-                <RefreshCw className={`size-4 ${syncing ? "animate-spin" : ""}`} />
-                {syncing ? "Sincronizando..." : "Pasar datos a base Main"}
-              </button>
+      )}
+      {q.data?.pedidos.map((p) => (
+        <article key={p.pedidoId} className="flex items-start gap-x-3 gap-y-1 border-b border-black/[0.12] py-4 text-sm cursor-pointer" onClick={() => navigate({ to: "/pedido/$id", params: { id: p.pedidoId } })}>
+          <div className="flex min-w-0 flex-1 flex-col gap-1">
+            <div className="flex items-start gap-2">
+              <div className="flex min-w-0 flex-1 flex-col">
+                <h5 className="font-kfc-serif-heavy-italic text-base uppercase">{p.pedidoId}</h5>
+                <p className="text-sm text-black/40">{p.modalidad === "domicilio" ? "Domicilio" : "KFC Express"} · {p.localNombre} · {p.items} producto(s)</p>
+                <p className="text-sm text-black/40">{new Date(p.creadoEn).toLocaleString("es-EC")} · nodo {NODO[p.region] ?? p.region} · {p.estado}</p>
+              </div>
+              <div className="flex shrink-0 flex-col items-end"><p className="text-base">{precio(Number(p.total))}</p><span className="text-sm text-typography-accent">Ver detalle</span></div>
             </div>
           </div>
+        </article>
+      ))}
+    </div>
+  );
+}
 
-          {lastSync && (
-            <p className="mt-4 rounded-xl bg-background px-4 py-2.5 text-sm font-semibold text-primary">
-              {lastSync}
-            </p>
-          )}
+function Perfil() {
+  const { usuario, recargarUsuario } = useEstado();
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const salir = async () => { await api("/auth/logout", { method: "POST" }); qc.removeQueries({ queryKey: ["mis-pedidos"] }); recargarUsuario(); navigate({ to: "/" }); };
 
-          {nodes && (
-            <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {nodes.map((n) => (
-                <div key={n.node} className="rounded-2xl border bg-background p-4">
-                  <p className="font-display text-lg font-bold uppercase">{n.node}</p>
-                  <p className={`mt-1 text-xs font-semibold ${n.ok ? "text-emerald-700" : "text-primary"}`}>
-                    {n.ok ? `Conectado · ${n.productsCount} productos · ${n.ordersCount} pedidos` : "Sin conexión"}
-                  </p>
-                  {n.error && <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{n.error}</p>}
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-      )}
-
-      <label htmlFor="nick" className="mt-8 block text-sm font-semibold">Apodo local</label>
-      <input id="nick" value={s.nickname} maxLength={30} onChange={(e) => s.setNickname(e.target.value)} className="mt-1 h-11 w-full max-w-sm rounded-full border px-4" />
-      <h2 className="heading-display mt-10 text-2xl">Favoritos</h2>
-      {favs.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Aún no tienes favoritos.</p> : (
-        <div className="mt-4 grid grid-cols-2 gap-4 md:grid-cols-4">{favs.map((p) => <ProductCard key={p.id} product={p} />)}</div>
-      )}
-      <h2 className="heading-display mt-10 text-2xl">Pedidos de prueba</h2>
-      {s.orders.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Sin pedidos de prueba.</p> : (
-        <ul className="mt-4 space-y-2">{s.orders.map((o) => <li key={o.id}><Link to="/pedido/$id" params={{ id: o.id }} className="flex items-center justify-between gap-4 rounded-xl border p-4 hover:border-primary"><span><span className="block font-semibold">{o.id}</span><span className="text-xs text-muted-foreground">{o.lines.length} productos · Ver recibo →</span></span><strong>{formatUSD(o.totals.totalCents)}</strong></Link></li>)}</ul>
-      )}
-    </main>
+  return (
+    <Plantilla html={html} deps={[usuario]}
+      portales={usuario ? { ".OrdersPage .layout-content": <Pedidos /> } : {}}
+      alMontar={(el) => {
+        const saludo = el.querySelector(".Greeting h2");
+        if (saludo?.firstChild) saludo.firstChild.textContent = usuario ? `Hola, ${usuario.nombre}` : "Bienvenido/a a KFC";
+        const barra = el.querySelector(".ProfileSidebar");
+        if (!barra || !usuario || barra.querySelector("[data-extra]")) return;
+        const molde = barra.querySelector("a")!;
+        const extra = (texto: string, accion: () => void) => {
+          const a = molde.cloneNode(true) as HTMLAnchorElement;
+          a.dataset.extra = "1"; a.removeAttribute("href"); a.style.cursor = "pointer";
+          a.querySelector("p")!.textContent = texto;
+          a.onclick = (e) => { e.preventDefault(); accion(); };
+          barra.appendChild(a);
+        };
+        if (usuario.rol === "admin") extra("Administrar BD distribuida", () => navigate({ to: "/admin" }));
+        extra("Cerrar sesión", salir);
+      }} />
   );
 }

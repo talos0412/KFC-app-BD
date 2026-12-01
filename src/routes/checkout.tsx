@@ -1,148 +1,106 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useRef, useState } from "react";
-import { Banknote, CreditCard, Landmark, MapPin, ShieldCheck } from "lucide-react";
-import { useStore, type PaymentMethod } from "@/lib/kfc/store";
-import { describeLocation } from "@/lib/kfc/locations";
-import { getProduct } from "@/lib/kfc/catalog";
-import { lineTotalCents } from "@/lib/kfc/pricing";
-import { formatUSD } from "@/lib/kfc/money";
-import { OrderTotals } from "@/components/kfc/OrderTotals";
+/** Checkout "Tu pedido": markup literal de kfc.com.ec. El pedido se guarda en el nodo de la región del local. */
+import { useRef } from "react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useQueryClient } from "@tanstack/react-query";
+import html from "@/kfc/plantillas/checkout.html?raw";
+import { api, precio } from "@/kfc/api";
+import { useEstado } from "@/kfc/estado";
+import { useDescuento } from "@/kfc/cupon";
+import { Plantilla } from "@/kfc/Plantilla";
+import { ENVIO, pintarResumen } from "@/kfc/resumen";
 
-export const Route = createFileRoute("/checkout")({ head: () => ({ meta: [{ title: "Confirmar pedido de prueba · KFC Demo" }] }), component: Checkout });
+export const Route = createFileRoute("/checkout")({ component: Checkout });
 
-const PAYMENT_OPTIONS: { id: PaymentMethod; label: string; Icon: typeof Banknote }[] = [
-  { id: "efectivo", label: "Efectivo", Icon: Banknote },
-  { id: "tarjeta", label: "Tarjeta", Icon: CreditCard },
-  { id: "transferencia", label: "Transferencia", Icon: Landmark },
-];
+const METODO: Record<string, string> = { efectivo: "efectivo", tarjeta: "tarjeta", "punto de venta": "punto_venta" };
+const INPUT = "TextInput__input input !border-transparent !bg-transparent px-0 text-typography !shadow-none !ring-0 placeholder:text-typography-low-contrast hover:!border-transparent focus:!border-transparent focus:!shadow-none focus:!ring-0 focus-within:!border-transparent focus-within:!shadow-none";
+const REGION = { sierra: "Sierra · SQL Server local", costa: "Costa · Azure SQL", oriente: "Oriente · Amazon RDS" } as const;
 
 function Checkout() {
-  const s = useStore();
+  const e = useEstado();
   const navigate = useNavigate();
-  const [notes, setNotes] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("efectivo");
-  const [error, setError] = useState("");
-  const submitted = useRef(false);
-  const location = s.location?.method === s.method ? s.location : null;
-  if (!s.hydrated) return <main className="p-12 text-center">Cargando tu pedido…</main>;
-  if (!s.cart.length) {
-    return (
-      <main className="mx-auto max-w-xl px-5 py-20 text-center">
-        <h1 className="heading-display text-4xl">Primero, algo delicioso</h1>
-        <p className="mt-3">Agrega productos para probar la confirmación del pedido.</p>
-        <Link to="/menu" className="mt-6 inline-block rounded-full bg-primary px-8 py-3 font-bold text-white">
-          Explorar menú
-        </Link>
-      </main>
-    );
+  const qc = useQueryClient();
+  const { descuento } = useDescuento();
+  const metodo = useRef("efectivo");
+  const enviando = useRef(false);
+  const domicilio = e.catalogoId === 1;
+
+  if (!e.carrito.length) {
+    return <div className="layout"><div className="layout-content py-16 text-center font-kfc-sans-regular">Tu carrito está vacío. <a href="/menu" className="underline">Explorar menú</a></div></div>;
   }
-  return (
-    <main className="mx-auto max-w-[1100px] px-4 py-10 lg:px-8">
-      <Link to="/carrito" className="text-sm font-semibold text-primary">← Volver al carrito</Link>
-      <h1 className="heading-display mt-4 text-4xl md:text-5xl">Un paso más para tu antojo</h1>
-      <p className="mt-2 text-muted-foreground">Confirma tu pedido de autoservicio. Se registrará en la base regional correspondiente.</p>
-      <form
-        className="mt-8 grid items-start gap-8 lg:grid-cols-[1fr_360px]"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (submitted.current) return;
-          if (!location) {
-            setError("Selecciona una región, zona o local para continuar.");
-            s.openLocation();
-            return;
-          }
-          submitted.current = true;
-          const order = s.placeOrder({ nickname: s.nickname, notes, paymentMethod });
-          if (order) navigate({ to: "/pedido/$id", params: { id: order.id } });
-          else {
-            submitted.current = false;
-            setError("Revisa las opciones obligatorias de los productos y tu ubicación.");
-          }
-        }}
-      >
-        <div className="space-y-5">
-          <section className="rounded-2xl border p-6">
-            <h2 className="heading-display text-2xl">1. ¿Cómo lo prefieres?</h2>
-            <div className="mt-4 grid grid-cols-2 gap-3">
-              {([["delivery", "A domicilio"], ["pickup", "Recoger en local"]] as const).map(([method, label]) => (
-                <button
-                  key={method}
-                  type="button"
-                  aria-pressed={s.method === method}
-                  onClick={() => s.setMethod(method)}
-                  className={`rounded-full border-2 p-3 font-semibold ${s.method === method ? "border-primary bg-primary/5 text-primary" : "border-border"}`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-            <button type="button" onClick={() => s.openLocation()} className="mt-4 flex w-full items-center gap-3 rounded-xl bg-surface p-4 text-left">
-              <MapPin className="size-5 shrink-0 text-primary" />
-              <span className="flex-1">{describeLocation(location)}</span>
-              <span className="text-sm font-bold text-primary">Cambiar</span>
-            </button>
-          </section>
 
-          <section className="rounded-2xl border p-6">
-            <h2 className="heading-display text-2xl">2. Dale tu toque</h2>
-            <label className="mt-4 block text-sm font-semibold">
-              Apodo (opcional)
-              <input value={s.nickname} onChange={(e) => s.setNickname(e.target.value)} maxLength={30} placeholder="Ej. Amante del crispy" autoComplete="off" className="mt-2 h-12 w-full rounded-xl border px-4" />
-            </label>
-            <label className="mt-4 block text-sm font-semibold">
-              Nota de prueba (opcional)
-              <textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={200} rows={3} placeholder="Una nota para tu recibo de demostración" className="mt-2 w-full resize-y rounded-xl border p-4" />
-            </label>
-          </section>
-
-          <section className="rounded-2xl border p-6">
-            <h2 className="heading-display text-2xl">3. Forma de pago</h2>
-            <div className="mt-4 grid gap-3 sm:grid-cols-3">
-              {PAYMENT_OPTIONS.map(({ id, label, Icon }) => (
-                <button
-                  key={id}
-                  type="button"
-                  aria-pressed={paymentMethod === id}
-                  onClick={() => setPaymentMethod(id)}
-                  className={`flex items-center justify-center gap-2 rounded-2xl border-2 p-3.5 text-sm font-bold ${
-                    paymentMethod === id ? "border-primary bg-primary/5 text-primary" : "border-border"
-                  }`}
-                >
-                  <Icon className="size-4" />
-                  {label}
-                </button>
-              ))}
-            </div>
-          </section>
+  const direccion = (
+    <div className="w-ful my-2 flex flex-col gap-2 p-2">
+      {domicilio ? (
+        <div className="TextInput input-wrapper Input field-outlined">
+          <label className="TextInput__label input-label text-xs font-normal leading-4 text-typography-low-contrast font-kfc-sans-light" htmlFor="direccion">Dirección</label>
+          <input id="direccion" className={INPUT} maxLength={300} placeholder="Calle principal, número y referencia" value={e.direccion} onChange={(x) => e.setDireccion(x.target.value)} />
         </div>
+      ) : null}
+      <p className="text-sm">{e.local ? <>{domicilio ? "Despacha" : "Retira en"}: <b>{e.local.nombre}</b> · {e.local.direccion} <span className="text-typography-neutral">({REGION[e.local.region]})</span></> : "Elige un local"}
+        {" · "}<a className="text-typography-accent cursor-pointer" onClick={() => e.abrirModal(domicilio ? "domicilio" : "pickup")}>Cambiar</a></p>
+    </div>
+  );
 
-        <aside className="rounded-2xl bg-surface p-6">
-          <h2 className="heading-display text-2xl">Tu pedido</h2>
-          <ul className="my-5 space-y-3 border-b pb-5">
-            {s.cart.map((l) => {
-              const p = getProduct(l.productId);
-              return (
-                p && (
-                  <li key={l.key} className="flex justify-between gap-4 text-sm">
-                    <span>{l.quantity} × {p.name}</span>
-                    <strong className="shrink-0">{formatUSD(lineTotalCents(p, l.selections, l.quantity))}</strong>
-                  </li>
-                )
-              );
-            })}
-          </ul>
-          <OrderTotals totals={s.totals} />
-          {s.totals.couponMessage && <p className="mt-3 text-sm text-primary">{s.totals.couponMessage}</p>}
-          <div className="my-5 flex gap-2 rounded-xl bg-white p-3 text-sm">
-            <ShieldCheck className="size-5 shrink-0 text-primary" />
-            <p>Pago simulado ({paymentMethod}). Se guarda localmente y en la BD regional si está conectada.</p>
-          </div>
-          {error && <p role="alert" className="mb-3 text-sm text-primary">{error}</p>}
-          <button type="submit" className="w-full rounded-full bg-primary px-5 py-4 font-bold text-white hover:bg-primary-hover">
-            Confirmar pedido
-          </button>
-        </aside>
-      </form>
-    </main>
+  return (
+    <Plantilla html={html} portales={{ ".FulfillIncompleteAddress": direccion }} deps={[e.local, e.usuario, descuento, e.subtotal, e.catalogoId, e.consumo]} alMontar={(el) => {
+      const val = (id: string) => (el.querySelector(`#${id}`) as HTMLInputElement | HTMLSelectElement | null)?.value.trim() ?? "";
+      const titulo = el.querySelector(".CheckoutTitle span");
+      if (titulo) titulo.textContent = e.local?.nombre ?? "";
+      const h2 = el.querySelector(".FulfillAddress h2");
+      if (h2) h2.textContent = domicilio ? "Dirección de entrega" : `Retiro en el local · ${e.consumo === "servirse" ? "Para servirse" : "Para llevar"}`;
+      const completar = el.querySelector(".FulfillAddress .CheckoutHeading button") as HTMLButtonElement | null;
+      if (completar) completar.onclick = () => (domicilio ? (el.querySelector("#direccion") as HTMLInputElement)?.focus() : e.abrirModal("pickup"));
+      const signIn = el.querySelector(".CheckoutSignIn") as HTMLElement | null;
+      if (signIn) signIn.style.display = e.usuario ? "none" : "";
+
+      // Prellenar con la cuenta (Main) una sola vez
+      if (e.usuario && !el.dataset.prellenado) {
+        el.dataset.prellenado = "1";
+        const pon = (id: string, v: string | null) => { const i = el.querySelector(`#${id}`) as HTMLInputElement | null; if (i && v) i.value = v; };
+        pon("name", e.usuario.nombre); pon("lastName", e.usuario.apellido); pon("email", e.usuario.email); pon("phone", e.usuario.telefono);
+      }
+
+      // Métodos de pago (Efectivo / Tarjeta / Punto de venta)
+      const opciones = [...el.querySelectorAll(".PaymentMethodsList button")] as HTMLButtonElement[];
+      const marcar = (b: HTMLButtonElement) => {
+        opciones.forEach((o) => { const r = o.querySelector("input"); if (r) r.checked = o === b; });
+        metodo.current = METODO[(b.querySelector("img")?.alt ?? "").toLowerCase()] ?? "efectivo";
+      };
+      opciones.forEach((b) => { b.onclick = () => marcar(b); if (METODO[(b.querySelector("img")?.alt ?? "").toLowerCase()] === metodo.current) marcar(b); });
+
+      const total = pintarResumen(el, { subtotal: e.subtotal, descuento, envio: domicilio ? ENVIO : 0, domicilio });
+      const pagar = el.querySelector('button[type="submit"]') as HTMLButtonElement | null;
+      let err = el.querySelector("[data-error]") as HTMLElement | null;
+      if (pagar && !err) { err = document.createElement("p"); err.dataset.error = "1"; err.className = "text-typography-accent text-sm pb-2"; pagar.parentElement!.insertBefore(err, pagar); }
+      if (pagar) {
+        pagar.disabled = false;
+        const sp = pagar.querySelector("span"); if (sp) sp.textContent = precio(total);
+        pagar.onclick = async (ev) => {
+          ev.preventDefault();
+          if (enviando.current) return;
+          const nombre = `${val("name")} ${val("lastName")}`.trim();
+          const falta = !e.local ? "Elige el local" : domicilio && !e.direccion.trim() ? "Completa tu dirección de entrega" : !nombre ? "Completa nombre y apellido" : !val("phone") ? "Ingresa tu celular" : "";
+          if (falta) { err!.textContent = falta; return; }
+          enviando.current = true; pagar.disabled = true; err!.textContent = "";
+          try {
+            const r = await api<{ pedidoId: string }>("/pedidos", {
+              method: "POST",
+              body: {
+                localId: e.local!.localId, catalogoId: e.catalogoId, direccion: e.direccion, consumo: domicilio ? undefined : e.consumo, metodoPago: metodo.current, cupon: e.cupon ?? undefined,
+                notas: e.carrito.filter((l) => l.comentario).map((l) => `${l.nombre}: ${l.comentario}`).join(" | "),
+                cliente: { nombre, email: val("email"), telefono: `+593 ${val("phone")}` },
+                lineas: e.carrito.map((l) => ({ productoId: l.productoId, cantidad: l.cantidad, opciones: l.opciones.map(({ preguntaId, respuestaId, cantidad }) => ({ preguntaId, respuestaId, cantidad })) })),
+              },
+            });
+            e.vaciar();
+            qc.invalidateQueries({ queryKey: ["mis-pedidos"] });
+            navigate({ to: "/pedido/$id", params: { id: r.pedidoId } });
+          } catch (x) {
+            err!.textContent = (x as Error).message;
+            pagar.disabled = false;
+          } finally { enviando.current = false; }
+        };
+      }
+    }} />
   );
 }
