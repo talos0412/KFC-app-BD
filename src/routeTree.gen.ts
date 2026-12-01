@@ -10,26 +10,32 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as BuscarRouteImport } from './routes/buscar'
+import { Route as AdminRouteImport } from './routes/admin'
 import { Route as CarritoRouteImport } from './routes/carrito'
 import { Route as CheckoutRouteImport } from './routes/checkout'
-import { Route as ContactosRouteImport } from './routes/contactos'
 import { Route as CuponesRouteImport } from './routes/cupones'
+import { Route as InformacionNutricionalRouteImport } from './routes/informacion-nutricional'
 import { Route as NosotrosRouteImport } from './routes/nosotros'
 import { Route as PerfilRouteImport } from './routes/perfil'
+import { Route as PoliticadeprivacidadRouteImport } from './routes/politicadeprivacidad'
 import { Route as RestaurantesRouteImport } from './routes/restaurantes'
+import { Route as AutorizacionIniciarSesionRouteImport } from './routes/autorizacion.iniciar-sesion'
+import { Route as CuponesTipoRouteImport } from './routes/cupones_.$tipo'
 import { Route as MenuIndexRouteImport } from './routes/menu.index'
-import { Route as MenuCategoryRouteImport } from './routes/menu.$category'
+import { Route as MenuSlugRouteImport } from './routes/menu.$slug'
 import { Route as PedidoIdRouteImport } from './routes/pedido.$id'
+import { Route as PerfilContactoRouteImport } from './routes/perfil_.contacto'
+import { Route as PerfilLegalReembolsoRouteImport } from './routes/perfil_.legal.reembolso'
+import { Route as ProductsIdSlugRouteImport } from './routes/products.$id.$slug'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const BuscarRoute = BuscarRouteImport.update({
-  id: '/buscar',
-  path: '/buscar',
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
   getParentRoute: () => rootRouteImport,
 } as any)
 const CarritoRoute = CarritoRouteImport.update({
@@ -42,14 +48,14 @@ const CheckoutRoute = CheckoutRouteImport.update({
   path: '/checkout',
   getParentRoute: () => rootRouteImport,
 } as any)
-const ContactosRoute = ContactosRouteImport.update({
-  id: '/contactos',
-  path: '/contactos',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const CuponesRoute = CuponesRouteImport.update({
   id: '/cupones',
   path: '/cupones',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const InformacionNutricionalRoute = InformacionNutricionalRouteImport.update({
+  id: '/informacion-nutricional',
+  path: '/informacion-nutricional',
   getParentRoute: () => rootRouteImport,
 } as any)
 const NosotrosRoute = NosotrosRouteImport.update({
@@ -62,9 +68,25 @@ const PerfilRoute = PerfilRouteImport.update({
   path: '/perfil',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PoliticadeprivacidadRoute = PoliticadeprivacidadRouteImport.update({
+  id: '/politicadeprivacidad',
+  path: '/politicadeprivacidad',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RestaurantesRoute = RestaurantesRouteImport.update({
   id: '/restaurantes',
   path: '/restaurantes',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AutorizacionIniciarSesionRoute =
+  AutorizacionIniciarSesionRouteImport.update({
+    id: '/autorizacion/iniciar-sesion',
+    path: '/autorizacion/iniciar-sesion',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const CuponesTipoRoute = CuponesTipoRouteImport.update({
+  id: '/cupones_/$tipo',
+  path: '/cupones/$tipo',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MenuIndexRoute = MenuIndexRouteImport.update({
@@ -72,9 +94,9 @@ const MenuIndexRoute = MenuIndexRouteImport.update({
   path: '/menu/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const MenuCategoryRoute = MenuCategoryRouteImport.update({
-  id: '/menu/$category',
-  path: '/menu/$category',
+const MenuSlugRoute = MenuSlugRouteImport.update({
+  id: '/menu/$slug',
+  path: '/menu/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PedidoIdRoute = PedidoIdRouteImport.update({
@@ -82,108 +104,165 @@ const PedidoIdRoute = PedidoIdRouteImport.update({
   path: '/pedido/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PerfilContactoRoute = PerfilContactoRouteImport.update({
+  id: '/perfil_/contacto',
+  path: '/perfil/contacto',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PerfilLegalReembolsoRoute = PerfilLegalReembolsoRouteImport.update({
+  id: '/perfil_/legal/reembolso',
+  path: '/perfil/legal/reembolso',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProductsIdSlugRoute = ProductsIdSlugRouteImport.update({
+  id: '/products/$id/$slug',
+  path: '/products/$id/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/buscar': typeof BuscarRoute
+  '/admin': typeof AdminRoute
   '/carrito': typeof CarritoRoute
   '/checkout': typeof CheckoutRoute
-  '/contactos': typeof ContactosRoute
   '/cupones': typeof CuponesRoute
+  '/informacion-nutricional': typeof InformacionNutricionalRoute
   '/nosotros': typeof NosotrosRoute
   '/perfil': typeof PerfilRoute
+  '/politicadeprivacidad': typeof PoliticadeprivacidadRoute
   '/restaurantes': typeof RestaurantesRoute
-  '/menu/$category': typeof MenuCategoryRoute
+  '/autorizacion/iniciar-sesion': typeof AutorizacionIniciarSesionRoute
+  '/cupones/$tipo': typeof CuponesTipoRoute
+  '/menu/$slug': typeof MenuSlugRoute
   '/pedido/$id': typeof PedidoIdRoute
+  '/perfil/contacto': typeof PerfilContactoRoute
   '/menu/': typeof MenuIndexRoute
+  '/perfil/legal/reembolso': typeof PerfilLegalReembolsoRoute
+  '/products/$id/$slug': typeof ProductsIdSlugRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/buscar': typeof BuscarRoute
+  '/admin': typeof AdminRoute
   '/carrito': typeof CarritoRoute
   '/checkout': typeof CheckoutRoute
-  '/contactos': typeof ContactosRoute
   '/cupones': typeof CuponesRoute
+  '/informacion-nutricional': typeof InformacionNutricionalRoute
   '/nosotros': typeof NosotrosRoute
   '/perfil': typeof PerfilRoute
+  '/politicadeprivacidad': typeof PoliticadeprivacidadRoute
   '/restaurantes': typeof RestaurantesRoute
-  '/menu/$category': typeof MenuCategoryRoute
+  '/autorizacion/iniciar-sesion': typeof AutorizacionIniciarSesionRoute
+  '/cupones/$tipo': typeof CuponesTipoRoute
+  '/menu/$slug': typeof MenuSlugRoute
   '/pedido/$id': typeof PedidoIdRoute
+  '/perfil/contacto': typeof PerfilContactoRoute
   '/menu': typeof MenuIndexRoute
+  '/perfil/legal/reembolso': typeof PerfilLegalReembolsoRoute
+  '/products/$id/$slug': typeof ProductsIdSlugRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/buscar': typeof BuscarRoute
+  '/admin': typeof AdminRoute
   '/carrito': typeof CarritoRoute
   '/checkout': typeof CheckoutRoute
-  '/contactos': typeof ContactosRoute
   '/cupones': typeof CuponesRoute
+  '/informacion-nutricional': typeof InformacionNutricionalRoute
   '/nosotros': typeof NosotrosRoute
   '/perfil': typeof PerfilRoute
+  '/politicadeprivacidad': typeof PoliticadeprivacidadRoute
   '/restaurantes': typeof RestaurantesRoute
-  '/menu/$category': typeof MenuCategoryRoute
+  '/autorizacion/iniciar-sesion': typeof AutorizacionIniciarSesionRoute
+  '/cupones_/$tipo': typeof CuponesTipoRoute
+  '/menu/$slug': typeof MenuSlugRoute
   '/pedido/$id': typeof PedidoIdRoute
+  '/perfil_/contacto': typeof PerfilContactoRoute
   '/menu/': typeof MenuIndexRoute
+  '/perfil_/legal/reembolso': typeof PerfilLegalReembolsoRoute
+  '/products/$id/$slug': typeof ProductsIdSlugRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/buscar'
+    | '/admin'
     | '/carrito'
     | '/checkout'
-    | '/contactos'
     | '/cupones'
+    | '/informacion-nutricional'
     | '/nosotros'
     | '/perfil'
+    | '/politicadeprivacidad'
     | '/restaurantes'
-    | '/menu/$category'
+    | '/autorizacion/iniciar-sesion'
+    | '/cupones/$tipo'
+    | '/menu/$slug'
     | '/pedido/$id'
+    | '/perfil/contacto'
     | '/menu/'
+    | '/perfil/legal/reembolso'
+    | '/products/$id/$slug'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/buscar'
+    | '/admin'
     | '/carrito'
     | '/checkout'
-    | '/contactos'
     | '/cupones'
+    | '/informacion-nutricional'
     | '/nosotros'
     | '/perfil'
+    | '/politicadeprivacidad'
     | '/restaurantes'
-    | '/menu/$category'
+    | '/autorizacion/iniciar-sesion'
+    | '/cupones/$tipo'
+    | '/menu/$slug'
     | '/pedido/$id'
+    | '/perfil/contacto'
     | '/menu'
+    | '/perfil/legal/reembolso'
+    | '/products/$id/$slug'
   id:
     | '__root__'
     | '/'
-    | '/buscar'
+    | '/admin'
     | '/carrito'
     | '/checkout'
-    | '/contactos'
     | '/cupones'
+    | '/informacion-nutricional'
     | '/nosotros'
     | '/perfil'
+    | '/politicadeprivacidad'
     | '/restaurantes'
-    | '/menu/$category'
+    | '/autorizacion/iniciar-sesion'
+    | '/cupones_/$tipo'
+    | '/menu/$slug'
     | '/pedido/$id'
+    | '/perfil_/contacto'
     | '/menu/'
+    | '/perfil_/legal/reembolso'
+    | '/products/$id/$slug'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  BuscarRoute: typeof BuscarRoute
+  AdminRoute: typeof AdminRoute
   CarritoRoute: typeof CarritoRoute
   CheckoutRoute: typeof CheckoutRoute
-  ContactosRoute: typeof ContactosRoute
   CuponesRoute: typeof CuponesRoute
+  InformacionNutricionalRoute: typeof InformacionNutricionalRoute
   NosotrosRoute: typeof NosotrosRoute
   PerfilRoute: typeof PerfilRoute
+  PoliticadeprivacidadRoute: typeof PoliticadeprivacidadRoute
   RestaurantesRoute: typeof RestaurantesRoute
-  MenuCategoryRoute: typeof MenuCategoryRoute
+  AutorizacionIniciarSesionRoute: typeof AutorizacionIniciarSesionRoute
+  CuponesTipoRoute: typeof CuponesTipoRoute
+  MenuSlugRoute: typeof MenuSlugRoute
   PedidoIdRoute: typeof PedidoIdRoute
+  PerfilContactoRoute: typeof PerfilContactoRoute
   MenuIndexRoute: typeof MenuIndexRoute
+  PerfilLegalReembolsoRoute: typeof PerfilLegalReembolsoRoute
+  ProductsIdSlugRoute: typeof ProductsIdSlugRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -195,11 +274,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/buscar': {
-      id: '/buscar'
-      path: '/buscar'
-      fullPath: '/buscar'
-      preLoaderRoute: typeof BuscarRouteImport
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/carrito': {
@@ -216,18 +295,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CheckoutRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/contactos': {
-      id: '/contactos'
-      path: '/contactos'
-      fullPath: '/contactos'
-      preLoaderRoute: typeof ContactosRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/cupones': {
       id: '/cupones'
       path: '/cupones'
       fullPath: '/cupones'
       preLoaderRoute: typeof CuponesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/informacion-nutricional': {
+      id: '/informacion-nutricional'
+      path: '/informacion-nutricional'
+      fullPath: '/informacion-nutricional'
+      preLoaderRoute: typeof InformacionNutricionalRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/nosotros': {
@@ -244,11 +323,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PerfilRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/politicadeprivacidad': {
+      id: '/politicadeprivacidad'
+      path: '/politicadeprivacidad'
+      fullPath: '/politicadeprivacidad'
+      preLoaderRoute: typeof PoliticadeprivacidadRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/restaurantes': {
       id: '/restaurantes'
       path: '/restaurantes'
       fullPath: '/restaurantes'
       preLoaderRoute: typeof RestaurantesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/autorizacion/iniciar-sesion': {
+      id: '/autorizacion/iniciar-sesion'
+      path: '/autorizacion/iniciar-sesion'
+      fullPath: '/autorizacion/iniciar-sesion'
+      preLoaderRoute: typeof AutorizacionIniciarSesionRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/cupones_/$tipo': {
+      id: '/cupones_/$tipo'
+      path: '/cupones/$tipo'
+      fullPath: '/cupones/$tipo'
+      preLoaderRoute: typeof CuponesTipoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/menu/': {
@@ -258,11 +358,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof MenuIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/menu/$category': {
-      id: '/menu/$category'
-      path: '/menu/$category'
-      fullPath: '/menu/$category'
-      preLoaderRoute: typeof MenuCategoryRouteImport
+    '/menu/$slug': {
+      id: '/menu/$slug'
+      path: '/menu/$slug'
+      fullPath: '/menu/$slug'
+      preLoaderRoute: typeof MenuSlugRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/pedido/$id': {
@@ -272,22 +372,49 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PedidoIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/perfil_/contacto': {
+      id: '/perfil_/contacto'
+      path: '/perfil/contacto'
+      fullPath: '/perfil/contacto'
+      preLoaderRoute: typeof PerfilContactoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/perfil_/legal/reembolso': {
+      id: '/perfil_/legal/reembolso'
+      path: '/perfil/legal/reembolso'
+      fullPath: '/perfil/legal/reembolso'
+      preLoaderRoute: typeof PerfilLegalReembolsoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/products/$id/$slug': {
+      id: '/products/$id/$slug'
+      path: '/products/$id/$slug'
+      fullPath: '/products/$id/$slug'
+      preLoaderRoute: typeof ProductsIdSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  BuscarRoute: BuscarRoute,
+  AdminRoute: AdminRoute,
   CarritoRoute: CarritoRoute,
   CheckoutRoute: CheckoutRoute,
-  ContactosRoute: ContactosRoute,
   CuponesRoute: CuponesRoute,
+  InformacionNutricionalRoute: InformacionNutricionalRoute,
   NosotrosRoute: NosotrosRoute,
   PerfilRoute: PerfilRoute,
+  PoliticadeprivacidadRoute: PoliticadeprivacidadRoute,
   RestaurantesRoute: RestaurantesRoute,
-  MenuCategoryRoute: MenuCategoryRoute,
+  AutorizacionIniciarSesionRoute: AutorizacionIniciarSesionRoute,
+  CuponesTipoRoute: CuponesTipoRoute,
+  MenuSlugRoute: MenuSlugRoute,
   PedidoIdRoute: PedidoIdRoute,
+  PerfilContactoRoute: PerfilContactoRoute,
   MenuIndexRoute: MenuIndexRoute,
+  PerfilLegalReembolsoRoute: PerfilLegalReembolsoRoute,
+  ProductsIdSlugRoute: ProductsIdSlugRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

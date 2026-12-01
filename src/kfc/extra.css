@@ -1,0 +1,23 @@
+/*
+ * Mínimos ajustes que el CSS real de KFC no trae porque en kfc.com.ec los aplica su JS.
+ * No redefine colores, tipografías ni espaciados: esos vienen de /_next/static/css/*.css.
+ */
+html, body, #root { height: 100%; }
+.kfc-badge { position: absolute; top: 4px; right: 2px; min-width: 18px; height: 18px; border-radius: 9px; padding: 0 4px;
+  background: #e4002b; color: #fff; font-size: 11px; line-height: 18px; text-align: center; font-family: var(--font-kfc-sans-regular); }
+.kfc-overlay { position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.5); display: flex; align-items: center; justify-content: center; padding: 16px; }
+.kfc-panel { background: #fff; border-radius: 4px; width: 100%; max-width: 560px; max-height: 85vh; overflow: auto; }
+.kfc-input { width: 100%; border: 1px solid rgba(0,0,0,.2); border-radius: 4px; padding: 12px; font-family: var(--font-kfc-sans-regular); font-size: 16px; background: #fff; }
+.kfc-error { color: #e4002b; font-family: var(--font-kfc-sans-regular); font-size: 14px; }
+.kfc-tabla { width: 100%; border-collapse: collapse; font-family: var(--font-kfc-sans-regular); font-size: 13px; }
+.kfc-tabla th, .kfc-tabla td { border-bottom: 1px solid rgba(0,0,0,.1); padding: 6px 8px; text-align: left; white-space: nowrap; }
+.kfc-tabla th { background: rgba(0,0,0,.05); }
+/* Botón secundario (sin relleno): BTN_ROJO + kfc-btn-borde. !important porque BTN_ROJO trae fondo y texto de contraste. */
+.kfc-btn-borde { background: transparent !important; color: #202124 !important; border-color: #e4002b !important; }
+.kfc-btn-borde:hover { background: rgba(228,0,43,.06) !important; }
+/* Restaurantes: encabezado de cada nodo (región) */
+.kfc-nodo { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 14px 12px 6px; border-bottom: 2px solid #e4002b;
+  font-family: var(--font-kfc-sans-regular); }
+.kfc-nodo b { font-family: var(--font-kfc-serif-heavy-italic); text-transform: uppercase; font-size: 18px; color: #202124; }
+.kfc-nodo span { font-size: 13px; color: rgba(0,0,0,.6); }
+.kfc-nodo-vacio { padding: 10px 12px; font-family: var(--font-kfc-sans-regular); font-size: 14px; color: #e4002b; }

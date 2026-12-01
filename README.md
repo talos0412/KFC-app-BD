@@ -1,23 +1,59 @@
-# KFC Ecuador · demo no oficial
+# KFC Ecuador · Base de datos distribuida (proyecto académico)
 
-Sitio de demostración inspirado en la referencia pública de KFC Ecuador. Base visual creada en Lovable y completada como aplicación React/Vite para publicar en Sites. No está afiliado a KFC y no procesa pagos ni envía pedidos reales.
+App de pedidos con el **flujo "Ordenar" idéntico a kfc.com.ec** (menú → categoría → producto con submenús → carrito → pedido)
+sobre una **BD distribuida en 4 nodos SQL Server**. Uso académico: no publicar (marca y fotos son de KFC).
 
-Incluye 14 categorías y 51 productos. Once productos conservan datos observados en el catálogo de referencia; los otros se identifican como muestras ilustrativas. Todos los precios se presentan dentro de una demostración, sin promesa de vigencia comercial. Las 28 imágenes de referencia están incluidas en `public/images`; sus URLs de origen constan en `src/assets/kfc`.
+## Arquitectura
 
-## Funcionalidad
+| Nodo | Dónde | Rol |
+|---|---|---|
+| `mainKfc` | SQL Server local | Maestro del catálogo, usuarios (login) y consolidado de pedidos |
+| `sjlandazuriKfcSierra` | SQL Server local | Región Sierra + linked servers para las consultas distribuidas |
+| `sjlandazuriKfcCosta` | Azure SQL Database | Región Costa |
+| `sjlandazuriKfcOriente` | Amazon RDS for SQL Server | Región Oriente |
 
-- Carrusel, navegación, categorías y búsqueda sin distinguir tildes.
-- Opciones de productos, cantidades, extras, favoritos y edición del carrito.
-- Zonas y locales de ejemplo, domicilio/retiro, cupones DEMO10 y ENVIOGRATIS.
-- Confirmación simulada, recibo imprimible e historial en el navegador.
-- Datos locales con localStorage, sin cuentas reales ni API de KFC.
+- **Catálogo replicado** (`Catalogo, Categoria, Producto, PrecioProducto, CategoriaProducto, Pregunta, Respuesta, Cupon`): Main → 3 regiones con `MERGE` idempotente en una transacción por nodo.
+- **Fragmentación horizontal** por región en `Local`, `Maquina` y en `Pedido/PedidoDetalle/PedidoDetalleOpcion/Pago`. Cada nodo regional tiene `CHECK (region = '<su región>')`. El pedido se escribe en el nodo de la región del local que lo atiende.
+- **Consolidación** regiones → Main: cada pedido se copia a Main al confirmarse (si Main no responde queda pendiente) y el botón "Consolidar" de `/admin` recupera los pendientes (upsert idempotente).
+- **Submenús**: `Pregunta(min,max)` → `Respuesta(tipo MODIFIER/PRODUCT/COMPLEMENT, precio)`, con `respuestaPadreId` para anidar.
+- **Datos reales** de kfc.com.ec (`sql/2_insercion.sql`): 2 catálogos (Domicilio, KFC Express), 191 productos, 456 preguntas, 1607 respuestas y 64 locales. Imágenes en `public/img`.
+- **Datos de demostración** (`sql/2_insercion.sql`): 773 clientes seudonimizados (nombres mezclados, correos y cédulas ficticias que cumplen el módulo 10; clave `Cliente2026`) y 800 pedidos de sep–nov 2026, todos registrados por las máquinas de autoservicio (KFC Express, retiro en el local), con patrones distintos por región (Sierra 440, Costa 264, Amazonía 96). El catálogo Domicilio se conserva porque es parte del catálogo oficial replicado, pero ninguna máquina vende a domicilio.
+- El servidor **recalcula precios y valida min/max**: el navegador solo envía ids y cantidades.
+- Visual: CSS, fuentes y markup reales de kfc.com.ec (`public/_next/static`, `src/kfc/plantillas.json`).
 
-## Desarrollo
+## Puesta en marcha
 
-Requiere Node compatible con Vite 8. Instalar con `npm install`; iniciar con `npm run dev`. Ejecutar `npm run build` antes del primer `npm run check` para generar el árbol de rutas. `node scripts/check.mjs` verifica precios, cupones, validación, búsqueda y renderizado de las rutas. Consulta `LEEME-PRIMERO.md` para ejecutar el proyecto y conectar el backend. La identidad del sitio publicado se ha omitido de esta entrega.
+Scripts SQL (ejecutarlos en SSMS, en este orden):
 
-## Validación de esta entrega
+| Archivo | Dónde se ejecuta | Qué hace |
+|---|---|---|
+| `sql/1_creacion.sql` | 1º en `master` (local), luego en cada uno de los 4 nodos | Crea las BD locales y el login; luego las tablas de cada nodo con sus CHECK de fragmento. **Borra las tablas existentes.** |
+| `sql/2_insercion.sql` | En cada uno de los 4 nodos | Inserta el catálogo (igual en todos), los locales y máquinas de su región (Main: todos) y el administrador (solo Main) |
+| `sql/3_linked_servers.sql` | `master` local, en **Modo SQLCMD** | Crea los linked servers `KFC_COSTA` (Azure) y `KFC_ORIENTE` (AWS) |
+| `sql/4_consultas_distribuidas.sql` | `sjlandazuriKfcSierra` | Las 10 consultas distribuidas (+ la 11 de cupones) |
 
-Compilación de producción y TypeScript verificados. Pruebas de totales en centavos, descuento y envío, límites de cantidad, opciones obligatorias y entradas malformadas, búsqueda y 12 rutas superadas. Las 28 imágenes se descargaron correctamente de la referencia pública.
+```sh
+npm install
+copy .env.example .env            # completar contraseñas de los 4 nodos
+npm run maquinas                  # las 3 máquinas (Ctrl+C detiene todo)
+npm run maquina -- costa          # solo una
+```
 
-La comprobación visual e interactiva en navegador no pudo completarse: Computer Use detuvo la sesión al no poder identificar con suficiente certeza la URL de Microsoft Edge. No se afirma haber validado visualmente todas las resoluciones o el flujo completo con clics.
+| Máquina | Kiosco | API | BD | Local |
+|---|---|---|---|---|
+| SIE-01 Sierra | http://127.0.0.1:4174 | :3001 | sjlandazuriKfcSierra (local) | EL INCA |
+| COS-01 Costa | http://127.0.0.1:4175 | :3002 | sjlandazuriKfcCosta (Azure) | ALBORADA |
+| ORI-01 Oriente | http://127.0.0.1:4176 | :3003 | sjlandazuriKfcOriente (AWS RDS) | EL COCA |
+
+Cada máquina lee el catálogo de **su** réplica, deja elegir cualquier local de **su región** (`Pedido.localId`), registra pedidos **solo en su BD** (con `maquinaId` y `consumo`) y sigue
+vendiendo aunque las demás o Main estén caídas. `GET /api/maquina` muestra su identidad y el estado (BD y API) de las otras.
+
+**Linked server a Oriente (RDS):** el driver OLE DB 19 valida el certificado TLS. Importar una vez, en PowerShell como administrador:
+`Get-ChildItem certs\rds-us-east-2-root-*.cer | % { Import-Certificate -FilePath $_.FullName -CertStoreLocation Cert:\LocalMachine\Root }`
+
+## Estructura
+- `sql/` los 4 scripts de arriba.
+- `server/` API Express: `index.ts` (rutas), `catalogo.ts` (lectura de su réplica con failover a Main), `pedidos.ts` (escritura en el fragmento de su región), `auth.ts` (usuarios en Main, scrypt + sesión), `maquina.ts` (identidad y latido de la máquina), `admin.ts` (panel, consultas), `db/nodos.ts` (conexión a los 4 nodos), `db/replicacion.ts` (replicar catálogo y consolidar pedidos).
+- `scripts/maquinas.mjs` levanta las 3 máquinas (API + kiosco cada una).
+- `src/` frontend React (TanStack Router/Query) con el estándar visual de kfc.com.ec.
+- `certs/` certificados de AWS RDS para validar la conexión TLS a Oriente.

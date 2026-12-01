@@ -1,12 +1,44 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { CircleCheck, Printer } from "lucide-react";
-import { useStore } from "@/lib/kfc/store";
-import { formatUSD } from "@/lib/kfc/money";
-import { OrderTotals } from "@/components/kfc/OrderTotals";
-export const Route = createFileRoute("/pedido/$id")({ head: () => ({ meta: [{ title: "Recibo de demostración · KFC Demo" }] }), component: Receipt });
-function Receipt() {
-  const { id } = Route.useParams(); const s = useStore(); const order = s.orders.find(o => o.id === id);
-  if (!s.hydrated) return <main className="p-12 text-center">Cargando recibo…</main>;
-  if (!order) return <main className="mx-auto max-w-xl px-5 py-20 text-center"><h1 className="heading-display text-4xl">Recibo no disponible</h1><p className="mt-3">Los pedidos de prueba se guardan únicamente en el navegador donde se crearon.</p><Link to="/perfil" className="mt-5 inline-block font-semibold text-primary underline">Ver mi historial</Link></main>;
-  return <main className="receipt mx-auto max-w-2xl px-4 py-12"><div className="text-center"><CircleCheck className="mx-auto size-16 text-primary" /><p className="mt-5 text-sm font-bold uppercase tracking-widest text-primary">Simulación completada</p><h1 className="heading-display mt-2 text-4xl md:text-5xl">¡Buen provecho, {order.nickname}!</h1><p className="mt-3 text-muted-foreground">Tu pedido de prueba quedó guardado. No se cobrará ni se preparará ningún producto.</p></div><section className="mt-8 rounded-2xl border p-6"><div className="flex flex-wrap items-center justify-between gap-2 border-b pb-5"><strong>{order.id}</strong><span className="text-sm text-muted-foreground">{new Intl.DateTimeFormat('es-EC', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Guayaquil' }).format(order.createdAt)}</span></div><dl className="my-5 space-y-2 text-sm"><div><dt className="font-semibold">Modalidad demo</dt><dd>{order.method === "delivery" ? "A domicilio" : "Recoger en local"}</dd></div><div><dt className="font-semibold">Ubicación de ejemplo</dt><dd>{order.locationLabel}</dd></div>{order.notes && <div><dt className="font-semibold">Tu nota</dt><dd className="break-words">{order.notes}</dd></div>}</dl><ul className="my-5 space-y-4 border-y py-5">{order.lines.map((l, i) => <li key={i} className="flex gap-3"><img src={l.image} alt="" className="size-16 shrink-0 rounded-xl bg-surface object-contain" /><div className="flex-1"><h2 className="font-bold">{l.quantity} × {l.name}</h2><p className="text-xs text-muted-foreground">{l.options.map(o => o.label).join(" · ")}</p></div><strong className="shrink-0">{formatUSD(l.unitCents * l.quantity)}</strong></li>)}</ul><OrderTotals totals={order.totals} /><p className="mt-5 text-center text-xs text-muted-foreground">Recibo de demostración · Sin validez comercial</p></section><div className="no-print mt-6 flex flex-wrap justify-center gap-3"><button onClick={() => window.print()} className="flex items-center gap-2 rounded-full border px-6 py-3 font-bold"><Printer className="size-4" />Imprimir recibo</button><Link to="/menu" className="rounded-full bg-primary px-6 py-3 font-bold text-white">Volver al menú</Link><Link to="/perfil" className="rounded-full px-5 py-3 font-semibold underline">Ver historial</Link></div></main>;
+import { Link, createFileRoute } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { api, precio } from "@/kfc/api";
+import { BTN_ROJO, Migas, Titulo } from "@/kfc/ui";
+
+export const Route = createFileRoute("/pedido/$id")({ component: Pedido });
+
+const NODO = { sierra: "Sierra (SQL Server local)", costa: "Costa (Azure SQL Database)", oriente: "Oriente (Amazon RDS)" } as Record<string, string>;
+
+function Pedido() {
+  const { id } = Route.useParams();
+  const q = useQuery({ queryKey: ["pedido", id], queryFn: () => api<any>(`/pedidos/${id}`) });
+  const p = q.data;
+  return (
+    <div className="layout animate-page bg-background-2">
+      <div className="layout-content pb-16 font-kfc-sans-regular">
+        <Migas items={[{ texto: "Inicio", to: "/menu" }, { texto: `Pedido ${id}` }]} />
+        <Titulo>¡Pedido recibido!</Titulo>
+        {q.isLoading && <p>Cargando…</p>}
+        {q.error && <p className="kfc-error">{(q.error as Error).message}</p>}
+        {p && (
+          <div className="max-w-[640px] pl-2">
+            <p className="font-kfc-serif-heavy-italic text-3xl">{p.pedidoId}</p>
+            <p className="text-black/60 pb-4">Guardado en el nodo <b>{NODO[p.nodo]}</b> · {p.modalidad === "domicilio" ? `Domicilio desde ${p.localNombre}` : `Retiro en ${p.localNombre}${p.consumo ? ` · ${p.consumo === "servirse" ? "Para servirse" : "Para llevar"}` : ""}`}{p.maquinaId ? ` · Máquina ${p.maquinaId}` : ""} · {new Date(p.creadoEn).toLocaleString("es-EC")}
+              {" · "}{p.enMain === true ? <b>Copiado a Main ✓</b> : p.enMain === false ? <b className="text-typography-accent">Pendiente de consolidar en Main</b> : <b className="text-typography-accent">Main no disponible</b>}</p>
+            {p.lineas.map((l: any) => (
+              <div key={l.linea} className="border-b border-black/[0.12] py-3">
+                <div className="flex justify-between"><span className="font-kfc-serif-heavy-italic uppercase">{l.cantidad} x {l.nombreProducto}</span><span>{precio(Number(l.totalLinea))}</span></div>
+                {l.opciones.map((o: any) => <p key={o.opcion} className="text-sm text-black/60">{o.nombrePregunta}: {o.cantidad > 1 ? `${o.cantidad} x ` : ""}{o.nombreRespuesta}</p>)}
+              </div>
+            ))}
+            <div className="flex justify-between pt-3"><span>Subtotal</span><span>{precio(Number(p.subtotal))}</span></div>
+            {Number(p.descuento) > 0 && <div className="flex justify-between text-typography-accent"><span>Cupón {p.cuponCodigo}</span><span>- {precio(Number(p.descuento))}</span></div>}
+            {p.modalidad === "domicilio" && <div className="flex justify-between"><span>Envío</span><span>{precio(Number(p.envio))}</span></div>}
+            <div className="flex justify-between text-sm text-black/60"><span>IVA incluido</span><span>{precio(Number(p.iva))}</span></div>
+            <div className="flex justify-between text-xl font-kfc-serif-heavy-italic pt-2"><span>TOTAL</span><span>{precio(Number(p.total))}</span></div>
+            <p className="pt-2 text-sm">Pago: {p.metodoPago} ({p.estadoPago}) · Estado: {p.estado}</p>
+            <Link to="/menu"><button className={BTN_ROJO + " mt-6"} style={{ gap: 8 }} type="button">Seguir comprando</button></Link>
+          </div>
+        )}
+      </div>
+    </div>
+  );
 }
